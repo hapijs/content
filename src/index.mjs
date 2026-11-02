@@ -82,9 +82,12 @@ export function type(header) {
 
 const contentDispositionRegex = /^\s*form-data\s*(?:;\s*(\S.*))?$/i;
 
-//                                    1: name     2: *            3: ext-value                      4: quoted  5: token
+// The trailing alternative consumes a name that isn't followed by "=", otherwise the global scan retries from every
+// character of it and backtracks quadratically, any later start in the same run would fail the same way anyway.
+
+//                                    1: name     2: *            3: ext-value                      4: quoted  5: token     skipped
 const contentDispositionParamRegex =
-    /([^\=\*\s]+)(\*)?\s*\=\s*(?:([^;'"\s]+\'[\w-]*\'[^;\s]+)|(?:\"([^"]*)\")|([^;\s]*))/g;
+    /([^\=\*\s]+)(\*)?\s*\=\s*(?:([^;'"\s]+\'[\w-]*\'[^;\s]+)|(?:\"([^"]*)\")|([^;\s]*))|[^\=\*\s]+/g;
 
 export function disposition(header) {
     if (!header) {
@@ -104,6 +107,10 @@ export function disposition(header) {
     const result = {};
     const extKeys = new Set();
     parameters.replace(contentDispositionParamRegex, ($0, $1, $2, $3, $4, $5) => {
+        if ($1 === undefined) {
+            return;
+        }
+
         if ($1 === '__proto__') {
             throw Boom.badRequest('Invalid content-disposition header format includes invalid parameters');
         }

@@ -1,6 +1,6 @@
 {
     "name": "@hapi/content",
-    "version": "6.0.2",
+    "version": "6.0.3",
     "description": "HTTP Content-* headers parsing",
     "keywords": [
         "HTTP",
