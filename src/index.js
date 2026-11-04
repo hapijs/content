@@ -87,7 +87,7 @@ const contentDispositionRegex = /^\s*form-data\s*(?:;\s*(\S.*))?$/i;
 
 //                                    1: name     2: *            3: ext-value                      4: quoted  5: token     skipped
 const contentDispositionParamRegex =
-    /([^\=\*\s]+)(\*)?\s*\=\s*(?:([^;'"\s]+\'[\w-]*\'[^;\s]+)|(?:\"([^"]*)\")|([^;\s]*))|[^\=\*\s]+/g;
+    /([^=*\s]+)(\*)?\s*=\s*(?:([^;'"\s]+'[\w-]*'[^;\s]+)|(?:"([^"]*)")|([^;\s]*))|[^=*\s]+/g;
 
 export function disposition(header) {
     if (!header) {
