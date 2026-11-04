@@ -33,7 +33,7 @@
         "check": "npm run lint && npm run fmt && npm run typecheck && npm test"
     },
     "dependencies": {
-        "@hapi/boom": "^10.0.0"
+        "@hapi/boom": "^11.0.0-rc.0"
     },
     "devDependencies": {
         "@hapi/oxc-plugin": "^1.0.2",
