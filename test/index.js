@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import * as Content from '../src/index.mjs';
+import * as Content from '../src/index.js';
 
 describe('type()', () => {
     it('parses header', () => {

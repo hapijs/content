@@ -1,8 +1,8 @@
 import { describe, expectTypeOf, it } from 'vitest';
 
-import * as Content from '../src/index.mjs';
+import * as Content from '../src/index.js';
 
-import type { ContentDisposition, ContentType } from '../src/index.d.mts';
+import type { ContentDisposition, ContentType } from '../src/index.d.ts';
 
 describe('typings', () => {
     it('type() surface compiles', () => {
