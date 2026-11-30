@@ -267,7 +267,7 @@ describe('disposition()', () => {
         const N = 4000;
         const header = 'form-data;' + '=' + ','.repeat(N) + '"=' + ' '.repeat(N) + '= "';
         const now = Date.now();
-        expect(() => Content.disposition(header)).to.throw('Invalid content-disposition header missing name parameter');
+        expect(() => Content.disposition(header)).to.throw('Invalid content-disposition header format includes invalid parameters');
         expect(Date.now() - now).to.be.below(100);
     });
 
@@ -412,16 +412,16 @@ describe('disposition()', () => {
         expect(() => Content.disposition(header)).to.throw('Invalid content-disposition header format includes invalid parameters');
     });
 
-    it('allows ext-value to override filename parameter', () => {
+    it('allows filename and ext-value parameters that agree', () => {
 
-        const header = 'form-data; name="file"; filename="fallback.jpg"; filename*=utf-8\'\'extended.jpg';
-        expect(Content.disposition(header)).to.equal({ name: 'file', filename: 'extended.jpg' });
+        expect(Content.disposition('form-data; name="file"; filename="a b.jpg"; filename*=utf-8\'\'a%20b.jpg')).to.equal({ name: 'file', filename: 'a b.jpg' });
+        expect(Content.disposition('form-data; name="file"; filename*=utf-8\'\'a%20b.jpg; filename="a b.jpg"')).to.equal({ name: 'file', filename: 'a b.jpg' });
     });
 
-    it('keeps ext-value when filename parameter follows', () => {
+    it('errors on filename and ext-value parameters that differ', () => {
 
-        const header = 'form-data; name="file"; filename*=utf-8\'\'extended.jpg; filename="fallback.jpg"';
-        expect(Content.disposition(header)).to.equal({ name: 'file', filename: 'extended.jpg' });
+        expect(() => Content.disposition('form-data; name="file"; filename="fallback.jpg"; filename*=utf-8\'\'extended.jpg')).to.throw('Invalid content-disposition header format includes invalid parameters');
+        expect(() => Content.disposition('form-data; name="file"; filename*=utf-8\'\'extended.jpg; filename="fallback.jpg"')).to.throw('Invalid content-disposition header format includes invalid parameters');
     });
 
     it('errors on duplicate ext-value parameters', () => {
@@ -432,7 +432,7 @@ describe('disposition()', () => {
 
     it('errors on duplicate even when ext-value override is present', () => {
 
-        const header = 'form-data; name="avatar"; name*=utf-8\'\'admin; filename="safe.txt"; filename="shell.php"';
+        const header = 'form-data; name="avatar"; name*=utf-8\'\'avatar; filename="safe.txt"; filename="shell.php"';
         expect(() => Content.disposition(header)).to.throw('Invalid content-disposition header format includes invalid parameters');
     });
 
@@ -440,5 +440,129 @@ describe('disposition()', () => {
 
         const header = 'form-data; name="avatar"; name="admin"';
         expect(() => Content.disposition(header)).to.throw('Invalid content-disposition header format includes invalid parameters');
+    });
+
+    it('errors on case-variant duplicate filename parameters', () => {
+
+        const header = 'form-data; name="f"; FILENAME="safe.txt"; filename="shell.php"';
+        expect(() => Content.disposition(header)).to.throw('Invalid content-disposition header format includes invalid parameters');
+    });
+
+    it('errors on case-variant duplicate name parameters', () => {
+
+        const header = 'form-data; Name="avatar"; name="admin"';
+        expect(() => Content.disposition(header)).to.throw('Invalid content-disposition header format includes invalid parameters');
+    });
+
+    it('errors on case-variant duplicate ext-value parameters', () => {
+
+        const header = 'form-data; name="f"; FILENAME*=utf-8\'\'safe.txt; filename*=utf-8\'\'shell.php';
+        expect(() => Content.disposition(header)).to.throw('Invalid content-disposition header format includes invalid parameters');
+    });
+
+    it('errors on case-variant ext-value after filename parameter', () => {
+
+        const header = 'form-data; name="f"; filename="fallback.jpg"; FILENAME*=utf-8\'\'extended.jpg';
+        expect(() => Content.disposition(header)).to.throw('Invalid content-disposition header format includes invalid parameters');
+    });
+
+    it('errors on case-variant filename parameter after ext-value', () => {
+
+        const header = 'form-data; name="f"; FILENAME*=utf-8\'\'extended.jpg; filename="fallback.jpg"';
+        expect(() => Content.disposition(header)).to.throw('Invalid content-disposition header format includes invalid parameters');
+    });
+
+    it('keeps the original parameter name casing', () => {
+
+        const header = 'form-data; name="f"; FileName="a.txt"';
+        expect(Content.disposition(header)).to.equal({ name: 'f', FileName: 'a.txt' });
+    });
+
+    it('errors on case-variant duplicate extension parameters', () => {
+
+        const header = 'form-data; name="f"; foo=1; FOO=2';
+        expect(() => Content.disposition(header)).to.throw('Invalid content-disposition header format includes invalid parameters');
+    });
+
+    it('errors on duplicate filename parameters around an ext-value', () => {
+
+        expect(() => Content.disposition('form-data; name="f"; filename*=utf-8\'\'a.txt; filename="a.txt"; filename="a.txt"')).to.throw('Invalid content-disposition header format includes invalid parameters');
+        expect(() => Content.disposition('form-data; name="f"; filename="a.txt"; filename*=utf-8\'\'a.txt; filename="a.txt"')).to.throw('Invalid content-disposition header format includes invalid parameters');
+        expect(() => Content.disposition('form-data; name*=utf-8\'\'a; name="a"; name="a"')).to.throw('Invalid content-disposition header format includes invalid parameters');
+    });
+
+    it('errors on duplicate parameters without whitespace after the semicolon', () => {
+
+        expect(() => Content.disposition('form-data; name="f";filename="safe.txt"; filename="shell.php"')).to.throw('Invalid content-disposition header format includes invalid parameters');
+        expect(() => Content.disposition('form-data; name="f"; filename="safe.txt";FILENAME="shell.php"')).to.throw('Invalid content-disposition header format includes invalid parameters');
+        expect(() => Content.disposition('form-data; x=y;name="avatar"; name="admin"')).to.throw('Invalid content-disposition header format includes invalid parameters');
+    });
+
+    it('parses parameters without whitespace after the semicolon', () => {
+
+        expect(Content.disposition('form-data; name=f;filename=a.txt')).to.equal({ name: 'f', filename: 'a.txt' });
+        expect(Content.disposition('form-data; name="f";filename*=utf-8\'\'a.txt')).to.equal({ name: 'f', filename: 'a.txt' });
+    });
+
+    it('errors on parameters without a semicolon before them', () => {
+
+        expect(() => Content.disposition('form-data; name="f" filename="shell.php"')).to.throw('Invalid content-disposition header format includes invalid parameters');
+        expect(() => Content.disposition('form-data; name="f"filename="shell.php"')).to.throw('Invalid content-disposition header format includes invalid parameters');
+        expect(() => Content.disposition('form-data; name=f filename*=utf-8\'\'shell.php')).to.throw('Invalid content-disposition header format includes invalid parameters');
+    });
+
+    it('errors on parameters with something between them and the semicolon', () => {
+
+        expect(() => Content.disposition('form-data; name="f"; x filename="shell.php"')).to.throw('Invalid content-disposition header format includes invalid parameters');
+        expect(() => Content.disposition('form-data; name="f"; = filename="shell.php"')).to.throw('Invalid content-disposition header format includes invalid parameters');
+        expect(() => Content.disposition('form-data; name="f"; x*filename="shell.php"')).to.throw('Invalid content-disposition header format includes invalid parameters');
+        expect(() => Content.disposition('form-data; x filename="shell.php"; name="f"')).to.throw('Invalid content-disposition header format includes invalid parameters');
+    });
+
+    it('does not end a quoted value on an escaped quote', () => {
+
+        expect(Content.disposition('form-data; name="f"; filename="safe.txt"; x="\\"; filename*=UTF-8\'\'shell.php; y=\\""')).to.equal({ name: 'f', filename: 'safe.txt', x: '\\"; filename*=UTF-8\'\'shell.php; y=\\"' });
+        expect(Content.disposition('form-data; name="f"; filename="a\\" b=c.txt"')).to.equal({ name: 'f', filename: 'a\\" b=c.txt' });
+    });
+
+    it('keeps backslashes in quoted values', () => {
+
+        expect(Content.disposition('form-data; name="f"; filename="C:\\\\dir\\\\a b.txt"')).to.equal({ name: 'f', filename: 'C:\\\\dir\\\\a b.txt' });
+        expect(Content.disposition('form-data; name="f"; filename="a\\b.txt"')).to.equal({ name: 'f', filename: 'a\\b.txt' });
+    });
+
+    it('parses a token value shaped like an ext-value', () => {
+
+        expect(Content.disposition('form-data; name="f"; filename=utf-8\'\'photo.jpg')).to.equal({ name: 'f', filename: 'utf-8\'\'photo.jpg' });
+        expect(Content.disposition('form-data; name=a\'b\'c')).to.equal({ name: 'a\'b\'c' });
+        expect(() => Content.disposition('form-data; name="f"; filename=utf-8\'\'a"b')).to.throw('Invalid content-disposition header format includes invalid parameters');
+    });
+
+    it('errors on unterminated quoted values', () => {
+
+        expect(() => Content.disposition('form-data; name="f"; filename="a\\"')).to.throw('Invalid content-disposition header format includes invalid parameters');
+        expect(() => Content.disposition('form-data; name="f"; filename="a')).to.throw('Invalid content-disposition header format includes invalid parameters');
+    });
+
+    it('errors on parameter names that are not tokens', () => {
+
+        expect(() => Content.disposition('form-data; name="f"; fılename="safe.txt"; filename="shell.php"')).to.throw('Invalid content-disposition header format includes invalid parameters');
+        expect(() => Content.disposition('form-data; name="f"; Key="x"')).to.throw('Invalid content-disposition header format includes invalid parameters');
+        expect(() => Content.disposition('form-data; name="f"; ,filename="shell.php"')).to.throw('Invalid content-disposition header format includes invalid parameters');
+        expect(() => Content.disposition('form-data; name="f"; a/b="x"')).to.throw('Invalid content-disposition header format includes invalid parameters');
+    });
+
+    it('parses parameters with whitespace around the semicolon', () => {
+
+        expect(Content.disposition('form-data; name="f" ; filename="a.txt"')).to.equal({ name: 'f', filename: 'a.txt' });
+        expect(Content.disposition('form-data; name="f";\tfilename="a;b.txt"')).to.equal({ name: 'f', filename: 'a;b.txt' });
+    });
+
+    it('handles ReDoS exploit (long run of semicolons)', () => {
+
+        const now = Date.now();
+        expect(Content.disposition(`form-data; name="f"; ${';'.repeat(64000)}`)).to.equal({ name: 'f' });
+        expect(Content.disposition(`form-data; name="f"; ${'a;'.repeat(32000)}`)).to.equal({ name: 'f' });
+        expect(Date.now() - now).to.be.below(100);
     });
 });
